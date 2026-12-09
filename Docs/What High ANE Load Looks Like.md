@@ -53,14 +53,26 @@ The PMP channel names differ by chip:
 | M5 Max | `PMP0` | `ANE-LNK<m>-AF-BW` | `ANE-DCS-BW` |
 | M5 Ultra | `PMP0`, `PMP1` | `ANE<n>-LNK<m>-AF-BW` | `ANE<n>-DCS-BW` |
 
-On M5 Max and Ultra the bare `PMP` group has no channels. On M5 Ultra only the `LNK` channels record residency. mactop's PR does not state the formula. Working assumption: utilization = 1 − (residency in the lowest "floor" state ÷ total residency), to be checked against the state names a dump shows.
+On M5 Max and Ultra the bare `PMP` group has no channels. On M5 Ultra only the `LNK` channels record residency. mactop's PR does not state the formula.
+
+### Measured on M3 Max, macOS 15.8 (Dec 9, 2026)
+
+`sysq dump` at idle and during `sysq ane-load` (fixtures in `Tests/SysqTests/Fixtures/`) contradicts the table above for M3:
+
+- The group is `PMP0`, not `PMP`. There is no `PMP` group and no `ANE-DCS-BW` channel.
+- The ANE state channels are `ANE-FAST-AF-BW`, `ANE-SLOW-AF-BW`, `ANE-FAST-AFR-BW`, `ANE-SLOW-AFR-BW` and `ANE-LNK{0,1}-{FAST,SLOW}-A`, in subgroups `FAB Floor` and `AFR Floor`. Channels named plain `ANE` record no residency at all.
+- The first state, `VMIN`, is the floor. At idle every ANE channel spends 100 % of the interval in `VMIN`.
+- Under load, `ANE-FAST-AF-BW` and `ANE-FAST-AFR-BW` leave the floor (about 60–72 % above `VMIN`); the `SLOW` channels stay within a few percent.
+- So utilization = 1 − (`VMIN` residency ÷ total residency) works. Because only some channels move, sysq offers `--strategy max` (default: busiest channel), `af-bw` (busiest `-AF-BW` channel) and `average` (mean of all, about a third of `max` here).
+- Energy Model `ANE0` (unit mJ) still updates on macOS 15: about 1.9–2.1 W under this load, 0 at idle.
+- `SoC Stats | Cluster Power States | ANE0` (`INACT`/`ACT`) shows whether the ANE is powered, not whether it is busy: it reads 100 % `ACT` even when the ANE draws 0 W.
 
 macmon and macpow recover CPU and ANE power differently: they read hidden AppleCLPC energy reports through IOReport. These use opaque IDs, so each chip and driver version needs its own mapping ([macmon](https://github.com/vladkens/macmon)).
 
 ## Design rules for the app
 
 1. **Base the ANE gauge on PMP residency.** On macOS 27 it is the only source. On macOS 15 and 26, Energy Model watts still update: use them to cross-check the residency figure.
-2. **Look in `PMP`, `PMP0` and `PMP1`, and match channels by name prefix.** Sum every ANE channel, keeping the maximum per group and name so duplicate subscriptions are not counted twice.
+2. **Look in `PMP`, `PMP0` and `PMP1`, and match channels by name prefix.** Count each channel once (same group, subgroup and name) so duplicate subscriptions are not counted twice. Don't sum channels: that can exceed 100 %. Combine them with the selected strategy (see the M3 Max measurements above).
 3. **Show the peak alongside the average.** Sample IOReport every 250 ms and plot the highest value in each 1-second bucket. Otherwise the bursts vanish and the graph looks dead.
 4. **Where watts are shown, don't hardcode a maximum.** Seed it per chip and raise it whenever a higher value is measured. That avoids asitop's 200% bug.
 5. **Treat a zero as possibly unavailable.** On unsupported configurations a 0 can mean the counter is missing, not that the ANE is idle ([macmon](https://github.com/vladkens/macmon)). Show the gauge as unavailable when the channel is absent.
@@ -69,6 +81,8 @@ macmon and macpow recover CPU and ANE power differently: they read hidden AppleC
 ## Generating load for testing
 
 Write a small Swift command-line tool that loads any Core ML model with `MLModelConfiguration().computeUnits = .cpuAndNeuralEngine` and calls `prediction` in a tight loop. That gives a repeatable, sustained ANE load. Use it to check the IOReport channel parsing and to measure the per-chip peak.
+
+sysq implements this as `sysq ane-load`, using Vision's built-in image classifier pinned to the Neural Engine instead of a model file. It must create a new `VNImageRequestHandler` per request: a reused handler returns cached results at about 50,000 requests/s, which keeps the ANE powered but idle (0 W). With a fresh handler it runs about 180 requests/s of real inference.
 
 To test the burst case, open a photo in Preview and use Visual Look Up.
 
