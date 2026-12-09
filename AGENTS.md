@@ -14,7 +14,7 @@ Run `/init-session` at the beginning of each new session, OR read this entire fi
 
 ## Mission Statement
 
-sysq is a macOS command-line tool that samples performance counters on the local Mac, or on a remote Mac over SSH. The first metric is Apple Neural Engine (ANE) load; CPU and GPU follow. Background and design rules for the ANE metric are in `Docs/What High ANE Load Looks Like.md`.
+sysq is a macOS command-line tool that samples performance counters on the local Mac, or on a remote Mac over SSH. It measures utilization and power of the CPU (total and per E/P cluster), the GPU and the Apple Neural Engine (ANE), selected with `--cpu`, `--gpu` and `--ane` (default: all three). Background and design rules are in `Docs/` (`What High ANE Load Looks Like.md`, `CPU Load Counters.md`, `GPU Load Counters.md`).
 
 Key features:
 
@@ -98,22 +98,25 @@ When initializing a session or analyzing the workspace, refer to instruction fil
 ### Development Guidelines
 
 - **Package layout:**
-  - `Sources/sysq`: the only executable target; argument parsing and output only. One file per subcommand: `monitor` (default), `dump`, `ane-load`
+  - `Sources/sysq`: the only executable target; argument parsing and output only. One file per subcommand: `monitor` (default), `calibrate`, `load`, `dump`
   - `Sources/SysqCore`: library target; IOReport wrapper, samplers, metric models, formatting, ANE load generator, remote client
   - `Sources/CIOReport`: C module (module map and header) that declares the IOReport functions; link with `-lIOReport`
   - `Tests/SysqTests`: tests for both `SysqCore` and `sysq`, in `Core/`, `Commands/`, `Support/` (fakes, helpers) and `Fixtures/`
   - `Scripts/coverage.sh`: the coverage gate
-- **One sampler per metric.** Each metric (ANE now, CPU and GPU later) is one type conforming to a shared sampler protocol in `SysqCore`, so a new metric does not touch the CLI target.
+- **One sampler per processor.** `CPUSampler`, `GPUSampler` and `ANESampler` conform to `ProcessorSampler` and return a `ProcessorReading` (utilization, power, clusters). `Processor` (`cpu`, `gpu`, `ane`) maps to its sampler and its calibration load generator. Shared channel arithmetic (energy to watts, busy residency, de-duplication) lives in `ChannelMath`.
 - **Keep private API contained.** IOReport calls live only in `SysqCore`. The executable target never imports `CIOReport`.
 - **Match IOReport channels by prefix.** Look in the `PMP`, `PMP0` and `PMP1` groups and match ANE channels by name prefix, never by fixed index or full name; channel names differ per chip (see the table in the ANE doc).
 - **Unavailable is not zero.** A missing channel produces an unavailable value, distinct from a measured 0.
 - **No hardcoded maxima.** Seed the watt scale per chip and raise it whenever a higher value is measured.
-- **Single executable.** sysq ships one binary. Diagnostics (`sysq dump`, `sysq ane-load`) are subcommands; their logic lives in `SysqCore`.
+- **Single executable.** sysq ships one binary. Helpers (`sysq calibrate`, `sysq load`, `sysq dump`) are subcommands; their logic lives in `SysqCore`. `monitor`, `calibrate` and `load` share the `--cpu`, `--gpu`, `--ane` selection (`ProcessorSelection`; none given selects all three).
 - **IOReport and Vision boundaries.** All IOReport calls go through the `IOReportAPI` protocol and all Vision calls through `ImageClassifier`. The live implementations (`LiveIOReport`, `VisionImageClassifier`) only forward calls and contain no branches; every decision lives in the code that uses them, so fakes can drive it. `IOReportSubscription` converts each channel into a plain `ChannelSample` value, and all metric logic works on those values.
 - **Command environment.** Subcommands get IOReport, the image classifier, the sample interval and output from `CommandEnvironment.current` (a task local). Tests replace it with fakes; command code never touches `FileHandle`, IOReport or Vision directly.
 - **No default argument values** in `Sources/`: llvm-cov counts each as a separate function, which breaks the coverage gate when the default is unused.
-- **Output format.** Text by default; `--json` prints one `Report` per line (newline-delimited JSON, unbuffered) with a `schemaVersion` field. Unavailable values are encoded as `null`, never omitted.
+- **Output format.** Text by default: one line per report with each selected processor's peak values, `n/a` for unavailable ones. `--json` prints one `Report` per line (newline-delimited JSON, unbuffered) with a `schemaVersion` field (currently 2) and peak and average for every value. Unavailable values are encoded as `null`, never omitted; processors that were not selected are omitted.
 - **Version.** The version lives only in `Sources/SysqCore/Version.swift` (`sysqVersion`).
+- **Calibration.** Peak power per processor (and per CPU cluster) lives in `~/Library/Application Support/sysq/calibration.json`, keyed by the chip name from `machdep.cpu.brand_string` (for example `Apple M3 Max`) and then by processor, with a `schemaVersion`. `monitor` calibrates each selected processor without an entry on its first run (10 s of full load each via its `LoadGenerator`: SIMD on all CPU cores, a Metal kernel on the GPU, Vision on the ANE), raises stored peaks whenever it measures more, and never creates a peak from live readings alone. A failed first-run calibration is stored as an entry with a `null` peak, which stops automatic calibration of that processor on that chip; only `sysq calibrate` retries. `sysq calibrate` replaces an entry when it succeeds and leaves it unchanged when it fails (and exits non-zero).
+- **Failable system calls.** Wrap them with `unwrap(_:or:)` (in `SysqCore`) so adapters such as `GPULoadGenerator` have no branches the tests can't reach.
+- **Standard error for progress.** Progress and warnings go through `CommandEnvironment.writeError` to standard error; standard output carries only the command's result.
 - **Formatting:** run `swift-format` with the repository's `.swift-format` before proposing a commit.
 
 ### Security & Safety
@@ -134,7 +137,7 @@ Logic is tested against recorded IOReport data; live hardware is only needed to 
 - Unit tests: `Tests/SysqTests/Core` and `Tests/SysqTests/Commands`, one file per source type named `<Type>Tests.swift`. Cover channel-name matching, the residency formula, peak/average bucketing, the unavailable case and JSON round-trips, using IOReport fixtures captured with `sysq dump --json`
 - Fixtures: `Tests/SysqTests/Fixtures/<chip>-<os>-<state>.json`, for example `m3max-macos15-load.json`; record idle and load as a pair
 - Fakes: `FakeIOReport` and `FakeImageClassifier` in `Tests/SysqTests/Support/` drive every branch, including failures real hardware never produces. The live adapters are covered by calling them once on groups every Apple silicon Mac has (`Energy Model`, `CPU Stats`) and on Vision's CPU path; those tests need no ANE activity
-- Hardware tests: tests that assert on real ANE counters carry the `.hardware` tag, run only with `SYSQ_HARDWARE_TESTS=1`, and are not part of the coverage gate. Check the metric under load by hand with `sysq ane-load`. Remote mode is checked by hand against `ssh localhost`
+- Hardware tests: tests that assert on real ANE counters carry the `.hardware` tag, run only with `SYSQ_HARDWARE_TESTS=1`, and are not part of the coverage gate. Check the metrics under load by hand with `sysq load` (selected loads run at the same time) while `sysq` runs in another terminal. Remote mode is checked by hand against `ssh localhost`
 - Test coverage requirements (quality gate): **100 % of lines, functions, regions and branches** in `SysqCore` and `sysq`, measured by `Scripts/coverage.sh` on Apple silicon without the hardware tests. The script exits non-zero below 100 %. **The tool is not finished, and nothing is committed, until the gate passes.** llvm-cov reports no branch data for Swift, so the branch check currently passes with 0 of 0
 - Testing framework: Swift Testing (`import Testing`); load the `swift-testing-pro` skill before writing tests
 

@@ -49,7 +49,7 @@ struct IOReportSubscriptionTests {
     }
 
     @Test func refusedSubscriptionThrows() {
-        let fake = FakeIOReport.aneUnderLoad()
+        let fake = FakeIOReport.underLoad()
         fake.failsSubscription = true
 
         #expect(throws: IOReportError.subscriptionFailed) {
@@ -58,7 +58,7 @@ struct IOReportSubscriptionTests {
     }
 
     @Test func missingSubscribedChannelsThrows() {
-        let fake = FakeIOReport.aneUnderLoad()
+        let fake = FakeIOReport.underLoad()
         fake.omitsSubscribedChannels = true
 
         #expect(throws: IOReportError.subscriptionFailed) {
@@ -67,7 +67,7 @@ struct IOReportSubscriptionTests {
     }
 
     @Test func failedSampleThrows() throws {
-        let fake = FakeIOReport.aneUnderLoad()
+        let fake = FakeIOReport.underLoad()
         let subscription = try IOReportSubscription(groups: ["PMP0"], api: fake)
         fake.failsSampling = true
 
@@ -77,7 +77,7 @@ struct IOReportSubscriptionTests {
     }
 
     @Test func failedDeltaThrows() throws {
-        let fake = FakeIOReport.aneUnderLoad()
+        let fake = FakeIOReport.underLoad()
         let subscription = try IOReportSubscription(groups: ["PMP0"], api: fake)
         let sample = try subscription.sample()
         fake.failsDelta = true

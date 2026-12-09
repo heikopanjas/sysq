@@ -2,15 +2,36 @@ import Foundation
 import SysqCore
 import Testing
 
-/// Checks against the real ANE counters. Not part of the coverage gate; run with `SYSQ_HARDWARE_TESTS=1`.
+/// Checks against the real counters. Not part of the coverage gate; run with `SYSQ_HARDWARE_TESTS=1`.
 @Suite(.tags(.hardware), .enabled(if: ProcessInfo.processInfo.environment["SYSQ_HARDWARE_TESTS"] == "1"))
 struct HardwareTests {
-    @Test func aneSamplerGroupsHaveANEChannels() async throws {
-        let subscription = try IOReportSubscription(groups: ANESampler().groups, api: LiveIOReport())
-        let first = try subscription.sample()
-        try await Task.sleep(for: .milliseconds(100))
-        let channels = try subscription.delta(from: first, to: try subscription.sample())
+    private static func reading(_ processor: Processor) async throws -> ProcessorReading {
+        let sampler = processor.makeSampler(aneStrategy: .maximum)
+        let subscription = try IOReportSubscription(groups: sampler.groups, api: LiveIOReport())
+        var poller = try ChannelPoller(subscription: subscription, interval: .milliseconds(100))
+        let delta = try await poller.next()
+        return sampler.reading(from: delta.channels, over: delta.interval)
+    }
 
-        #expect(channels.contains { $0.name.hasPrefix("ANE") })
+    @Test func aneHasResidencyAndPower() async throws {
+        let reading = try await Self.reading(.ane)
+
+        #expect(reading.utilizationPercent != nil)
+        #expect(reading.powerWatts != nil)
+    }
+
+    @Test func cpuHasEfficiencyAndPerformanceClusters() async throws {
+        let reading = try await Self.reading(.cpu)
+
+        #expect(reading.utilizationPercent != nil)
+        #expect(reading.powerWatts != nil)
+        #expect(Set(reading.clusters.keys) == ["E", "P"])
+    }
+
+    @Test func gpuHasResidencyAndPower() async throws {
+        let reading = try await Self.reading(.gpu)
+
+        #expect(reading.utilizationPercent != nil)
+        #expect(reading.powerWatts != nil)
     }
 }

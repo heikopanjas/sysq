@@ -57,7 +57,7 @@ On M5 Max and Ultra the bare `PMP` group has no channels. On M5 Ultra only the `
 
 ### Measured on M3 Max, macOS 15.8 (Dec 9, 2026)
 
-`sysq dump` at idle and during `sysq ane-load` (fixtures in `Tests/SysqTests/Fixtures/`) contradicts the table above for M3:
+`sysq dump` at idle and during the ANE load generator, now `sysq load --ane` (fixtures in `Tests/SysqTests/Fixtures/`) contradicts the table above for M3:
 
 - The group is `PMP0`, not `PMP`. There is no `PMP` group and no `ANE-DCS-BW` channel.
 - The ANE state channels are `ANE-FAST-AF-BW`, `ANE-SLOW-AF-BW`, `ANE-FAST-AFR-BW`, `ANE-SLOW-AFR-BW` and `ANE-LNK{0,1}-{FAST,SLOW}-A`, in subgroups `FAB Floor` and `AFR Floor`. Channels named plain `ANE` record no residency at all.
@@ -74,7 +74,7 @@ macmon and macpow recover CPU and ANE power differently: they read hidden AppleC
 1. **Base the ANE gauge on PMP residency.** On macOS 27 it is the only source. On macOS 15 and 26, Energy Model watts still update: use them to cross-check the residency figure.
 2. **Look in `PMP`, `PMP0` and `PMP1`, and match channels by name prefix.** Count each channel once (same group, subgroup and name) so duplicate subscriptions are not counted twice. Don't sum channels: that can exceed 100 %. Combine them with the selected strategy (see the M3 Max measurements above).
 3. **Show the peak alongside the average.** Sample IOReport every 250 ms and plot the highest value in each 1-second bucket. Otherwise the bursts vanish and the graph looks dead.
-4. **Where watts are shown, don't hardcode a maximum.** Seed it per chip and raise it whenever a higher value is measured. That avoids asitop's 200% bug.
+4. **Where watts are shown, don't hardcode a maximum.** Seed it per chip and raise it whenever a higher value is measured. That avoids asitop's 200% bug. sysq seeds the peak by loading the Neural Engine for 10 s on the first run on a chip (2.23 W on M3 Max with the Vision load) and stores it per chip; see the README.
 5. **Treat a zero as possibly unavailable.** On unsupported configurations a 0 can mean the counter is missing, not that the ANE is idle ([macmon](https://github.com/vladkens/macmon)). Show the gauge as unavailable when the channel is absent.
 6. **Treat the numbers as estimates.** powermetrics/IOReport power figures are not calibrated ([Eclectic Light](https://eclecticlight.co/2025/09/02/how-much-power-does-visual-look-up-use/)). The graph shows the shape of the load correctly, not exact absolute values.
 
@@ -82,7 +82,7 @@ macmon and macpow recover CPU and ANE power differently: they read hidden AppleC
 
 Write a small Swift command-line tool that loads any Core ML model with `MLModelConfiguration().computeUnits = .cpuAndNeuralEngine` and calls `prediction` in a tight loop. That gives a repeatable, sustained ANE load. Use it to check the IOReport channel parsing and to measure the per-chip peak.
 
-sysq implements this as `sysq ane-load`, using Vision's built-in image classifier pinned to the Neural Engine instead of a model file. It must create a new `VNImageRequestHandler` per request: a reused handler returns cached results at about 50,000 requests/s, which keeps the ANE powered but idle (0 W). With a fresh handler it runs about 180 requests/s of real inference.
+sysq implements this as `sysq load --ane`, using Vision's built-in image classifier pinned to the Neural Engine instead of a model file. It must create a new `VNImageRequestHandler` per request: a reused handler returns cached results at about 50,000 requests/s, which keeps the ANE powered but idle (0 W). With a fresh handler it runs about 180 requests/s of real inference.
 
 To test the burst case, open a photo in Preview and use Visual Look Up.
 

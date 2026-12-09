@@ -4,6 +4,47 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-09 (v0.3.0, 09:15, load command)
+
+- renamed `sysq ane-load` to `sysq load`, which takes `--cpu`, `--gpu`, `--ane` like `monitor` and `calibrate` (default all three)
+- the selected loads run at the same time, each in its own task, and report work units per second
+- rationale: user request; the cpu and gpu load generators from calibration are now usable for checking `monitor` by hand
+- version bump: none, part of the not yet committed 0.3.0 change
+
+### 2026-12-09 (v0.3.0, 09:00, cpu and gpu metrics)
+
+- `monitor` measures cpu, gpu and ane, selected with `--cpu`, `--gpu`, `--ane` (default all three); `calibrate` takes the same flags
+- cpu: utilization = mean busy residency of the per-core `CPU Core Performance States` channels (idle = DOWN, IDLE), in total and per E/P cluster; power from `CPU Energy` and the `<x>ACC<n>_CPU` cluster channels
+- gpu: utilization from `GPUPH` residency outside the `OFF` floor; power from `GPU Energy` (nJ)
+- calibration covers all three processors with a `LoadGenerator` each (simd on all cores, metal kernel, vision) and stores cpu cluster peaks too; first run with all three takes about 30 s
+- replaced the ane-only types with `Processor`, `ProcessorSampler`, `ProcessorReading`, `ProcessorReport`, `ProcessorCalibration` and `PowerCalibrator`; shared arithmetic moved to `ChannelMath`
+- report json schema 2 (`cpu`, `gpu`, `ane` objects, unselected omitted); calibration file schema 2 (entries per processor), older files are ignored and recalibrated
+- text output is one compact line with peak values; averages are in the json
+- added `Docs/CPU Load Counters.md` and `Docs/GPU Load Counters.md`
+- rationale: user request; cluster detail and per-processor calibration as chosen by the user; core residency keeps one ioreport subscription for all metrics
+- measured on m3 max: cpu 23.8 W (E 1.6 W, P 22.2 W), gpu 21.4 W, ane 2.22 W peak
+- version bump: none, part of the not yet committed 0.3.0 change
+
+### 2026-12-09 (v0.3.0, 08:45, failed calibration is not repeated)
+
+- a failed first-run calibration is now stored as an entry with a null peak, and later runs don't calibrate again; only `sysq calibrate` retries
+- replaces the earlier retry-on-every-run behaviour from the per-chip calibration entry below
+- `CalibrationStore.calibration(for:)` returns the whole entry so "never calibrated" and "calibrated, power unavailable" stay distinct
+- rationale: user decision; the 10 s calibration should not run on every start of a Mac whose ane power can't be measured
+- version bump: none, part of the not yet committed 0.3.0 change
+
+### 2026-12-09 (v0.3.0, per-chip ane power calibration)
+
+- the first `monitor` run on a chip loads the neural engine for 10 s and stores the peak ane power in `~/Library/Application Support/sysq/calibration.json`, keyed by chip name
+- `monitor` raises the stored peak whenever it measures more and shows power as % of peak (`powerPercentOfPeak` in json)
+- a failed calibration stores nothing and is retried on the next run; live readings never create an entry, so an idle reading can't become the peak
+- added `sysq calibrate` to measure again and replace the stored peak
+- progress and warnings go to standard error so `--json` output stays clean
+- extracted the sampling loop into `ChannelPoller`, shared by `monitor` and calibration
+- rationale: implements design rule 4 from the ane notes (no hardcoded maximum, seed per chip, raise on higher values)
+- measured on m3 max: 2.23 W peak with the vision load
+- version bump: 0.2.0 to 0.3.0 (MINOR - new feature and subcommand)
+
 ### 2026-12-09 (v0.2.0, 08:15, 100 % coverage gate)
 
 - added a quality gate: 100 % of lines, functions, regions and branches in `SysqCore` and `sysq`; the tool is not finished below that

@@ -3,10 +3,27 @@ import SysqCore
 import Testing
 
 struct ReportTests {
+    private static let timestamp = Date(timeIntervalSince1970: 1_796_800_000)
+
     private let report = Report(
-        timestamp: Date(timeIntervalSince1970: 1_796_800_000),
-        ane: ANEReport(utilizationPercent: MetricValue(peak: 72.5, average: 41.25), powerWatts: nil)
+        timestamp: Self.timestamp,
+        processors: [
+            .cpu: ProcessorReport(
+                utilizationPercent: MetricValue(peak: 23, average: 20),
+                powerWatts: MetricValue(peak: 4.2, average: 4),
+                powerPercentOfPeak: MetricValue(peak: 9, average: 8),
+                clusters: [
+                    "P": .init(utilizationPercent: nil, powerWatts: nil, powerPercentOfPeak: nil, clusters: [:]),
+                    "E": .init(utilizationPercent: nil, powerWatts: nil, powerPercentOfPeak: nil, clusters: [:])
+                ]
+            ),
+            .ane: ProcessorReport(utilizationPercent: MetricValue(peak: 72.5, average: 41.25), powerWatts: nil, powerPercentOfPeak: nil, clusters: [:])
+        ]
     )
+
+    private func json() throws -> String {
+        return String(decoding: try Report.makeEncoder().encode(self.report), as: UTF8.self)
+    }
 
     @Test func jsonRoundTrip() throws {
         let data = try Report.makeEncoder().encode(self.report)
@@ -15,24 +32,30 @@ struct ReportTests {
     }
 
     @Test func unavailableValueIsEncodedAsNull() throws {
-        let json = String(decoding: try Report.makeEncoder().encode(self.report), as: UTF8.self)
+        #expect(try self.json().contains("\"powerWatts\":null"))
+    }
 
-        #expect(json.contains("\"powerWatts\":null"))
+    @Test func unselectedProcessorIsOmitted() throws {
+        #expect(try self.json().contains("\"gpu\"") == false)
+        #expect(self.report.processors.map(\.processor) == [.cpu, .ane])
     }
 
     @Test func jsonCarriesSchemaVersion() throws {
-        let json = String(decoding: try Report.makeEncoder().encode(self.report), as: UTF8.self)
-
-        #expect(json.contains("\"schemaVersion\":\(Report.currentSchemaVersion)"))
+        #expect(try self.json().contains("\"schemaVersion\":\(Report.currentSchemaVersion)"))
     }
 
     @Test func jsonIsSingleLine() throws {
-        let json = String(decoding: try Report.makeEncoder().encode(self.report), as: UTF8.self)
-
-        #expect(json.contains("\n") == false)
+        #expect(try self.json().contains("\n") == false)
     }
 
-    @Test func textLineShowsUnavailable() {
-        #expect(self.report.textLine().contains("power unavailable"))
+    @Test func textLineShowsEachSelectedProcessor() {
+        let line = self.report.textLine()
+
+        #expect(line.contains("  CPU "))
+        #expect(line.contains(" (9 % of peak) [E n/a n/a, P n/a n/a]"))
+        #expect(line.hasSuffix(" W") == false)
+        #expect(line.contains("ANE ") == true)
+        #expect(line.contains("GPU") == false)
+        #expect(line.hasSuffix("% n/a"))
     }
 }

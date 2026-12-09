@@ -18,12 +18,40 @@ final class FakeIOReport: IOReportAPI {
         self.groups = groups
     }
 
-    /// PMP0 `ANE-FAST-AF-BW` 60 % above its floor, Energy Model `ANE0` 500 mJ.
-    static func aneUnderLoad() -> FakeIOReport {
+    /// Every processor under load, with decoys a sampler must ignore:
+    /// - ANE: PMP0 `ANE-FAST-AF-BW` 60 % above its floor, Energy Model `ANE0` 500 mJ.
+    /// - CPU: core `ECPU000` 50 % busy, core `PCPU000` 80 % busy (65 % overall); `CPU Energy` 3000 mJ, `EACC_CPU` 1000 mJ,
+    ///   `PACC0_CPU` 1500 mJ and `PACC1_CPU` 500 mJ (P 2000 mJ).
+    /// - GPU: `GPUPH` 25 % busy, `GPU Energy` 2 J in nJ.
+    static func underLoad() -> FakeIOReport {
         return FakeIOReport(groups: [
             "PMP0": [Self.states(group: "PMP0", subgroup: "FAB Floor", name: "ANE-FAST-AF-BW", states: [("VMIN", 40), ("VMAX", 60)])],
-            "Energy Model": [Self.simple(group: "Energy Model", name: "ANE0", unit: "mJ", value: 500)]
+            "CPU Stats": [
+                Self.states(group: "CPU Stats", subgroup: "CPU Core Performance States", name: "ECPU000", states: [("DOWN", 0), ("IDLE", 50), ("V0P5", 50)]),
+                Self.states(group: "CPU Stats", subgroup: "CPU Core Performance States", name: "PCPU000", states: [("DOWN", 10), ("IDLE", 10), ("V0P19", 80)]),
+                Self.states(group: "CPU Stats", subgroup: "CPU Core Performance States", name: "SoC", states: [("IDLE", 1), ("V0", 1)]),
+                Self.states(group: "CPU Stats", subgroup: "CPU Complex Performance States", name: "ECPU", states: [("IDLE", 100), ("V0P5", 0)])
+            ],
+            "GPU Stats": [
+                Self.states(group: "GPU Stats", subgroup: "GPU Performance States", name: "GPUPH", states: [("OFF", 75), ("P1", 25)]),
+                Self.states(group: "GPU Stats", subgroup: "GPU Performance States", name: "GPUPH-OTHER", states: [("OFF", 0), ("P1", 100)]),
+                Self.states(group: "GPU Stats", subgroup: "GPU Software Performance States", name: "GPUPH", states: [("OFF", 0), ("P1", 100)])
+            ],
+            "Energy Model": [
+                Self.simple(group: "Energy Model", name: "ANE0", unit: "mJ", value: 500),
+                Self.simple(group: "Energy Model", name: "CPU Energy", unit: "mJ", value: 3000),
+                Self.simple(group: "Energy Model", name: "EACC_CPU", unit: "mJ", value: 1000),
+                Self.simple(group: "Energy Model", name: "EACC_CPU0", unit: "mJ", value: 999),
+                Self.simple(group: "Energy Model", name: "PACC0_CPU", unit: "mJ", value: 1500),
+                Self.simple(group: "Energy Model", name: "PACC1_CPU", unit: "mJ", value: 500),
+                Self.simple(group: "Energy Model", name: "GPU Energy", unit: "nJ", value: 2_000_000_000)
+            ]
         ])
+    }
+
+    /// The ANE channels only: PMP0 residency without any Energy Model power.
+    static func withoutEnergy() -> FakeIOReport {
+        return FakeIOReport(groups: ["PMP0": [Self.states(group: "PMP0", subgroup: "FAB Floor", name: "ANE-FAST-AF-BW", states: [("VMIN", 1)])]])
     }
 
     static func simple(group: String, subgroup: String = "", name: String, unit: String, value: Int64) -> NSDictionary {

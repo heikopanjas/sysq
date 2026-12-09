@@ -11,3 +11,6 @@ DerivedData/
 
 # Local Claude Code settings (machine-specific, may hold secrets)
 .claude/settings.local.json
+
+# Coverage profiles written by instrumented binaries
+*.profraw

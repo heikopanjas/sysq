@@ -12,7 +12,7 @@ struct CommandParsingTests {
         #expect(monitor.json == false)
     }
 
-    @Test(arguments: [["--count", "0"], ["dump", "--interval", "0"], ["ane-load", "--seconds", "0"]])
+    @Test(arguments: [["--count", "0"], ["dump", "--interval", "0"], ["load", "--seconds", "0"]])
     func nonPositiveValuesAreRejected(arguments: [String]) {
         #expect(throws: (any Error).self) {
             try Sysq.parseAsRoot(arguments)

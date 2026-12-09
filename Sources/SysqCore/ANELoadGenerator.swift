@@ -3,7 +3,7 @@ import CoreML
 /// Generates sustained Apple Neural Engine load by running image classification in a loop.
 ///
 /// The classifier's main stage is pinned to the Neural Engine; without that, Vision may pick the GPU or CPU and the ANE stays idle.
-public struct ANELoadGenerator {
+public struct ANELoadGenerator: LoadGenerator {
     private let classifier: any ImageClassifier
 
     /// - Parameter classifier: The classifier to run, normally a ``VisionImageClassifier``.
