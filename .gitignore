@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+
+# Swift Package Manager build output and local state
+.build/
+.swiftpm/
+
+# Xcode, when the package is opened in Xcode
+xcuserdata/
+DerivedData/
+
+# Local Claude Code settings (machine-specific, may hold secrets)
+.claude/settings.local.json
