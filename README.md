@@ -88,4 +88,4 @@ Background on the counters: [ANE](Docs/What%20High%20ANE%20Load%20Looks%20Like.m
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).

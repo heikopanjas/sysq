@@ -4,6 +4,13 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-09 (v0.4.0, license file)
+
+- added `LICENSE` with the standard mit text; the copyright line names the author without a year
+- the readme license section links to it
+- rationale: user request; github detects the license from the file
+- version bump: none, no code change
+
 ### 2026-12-09 (v0.4.0, shell completions)
 
 - added `sysq completions [zsh|bash|fish]`, which prints argumentparser's completion script; without an argument it uses the shell from `$SHELL`
