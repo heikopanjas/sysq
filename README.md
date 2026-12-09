@@ -46,6 +46,23 @@ sysq calibrate          # measure CPU, GPU and ANE again and replace the stored 
 sysq calibrate --gpu    # only the GPU
 ```
 
+## Shell completions
+
+sysq completes its subcommands, flags and option values in zsh, bash and fish, including the IOReport group names of this Mac for `sysq dump --group`. `sysq completions` prints the script for your login shell; name the shell to pick another one. Save it where your shell loads completions, then start a new shell:
+
+```bash
+# zsh: add fpath=(~/.zfunc $fpath) before compinit in ~/.zshrc
+mkdir -p ~/.zfunc && sysq completions zsh > ~/.zfunc/_sysq
+
+# bash (Homebrew bash-completion)
+sysq completions bash > "$(brew --prefix)/etc/bash_completion.d/sysq"
+
+# fish
+sysq completions fish > ~/.config/fish/completions/sysq.fish
+```
+
+Group names contain spaces (`Energy Model`); zsh and fish quote them for you, bash inserts them escaped (`Energy\ Model`). In bash, complete from the start of the name: once you have typed past an escaped space, bash offers nothing.
+
 ## Diagnostics
 
 ```bash

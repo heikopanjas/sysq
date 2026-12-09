@@ -7,9 +7,11 @@ import SysqCore
 /// On the first run on a chip it calibrates each selected processor's peak power, and it raises a stored peak whenever it
 /// measures more. A failed first calibration is stored too, so it does not run again; `sysq calibrate` retries.
 struct Monitor: AsyncParsableCommand {
-    static let configuration = CommandConfiguration(abstract: "Show CPU, GPU and ANE load once per second.")
+    static let configuration = CommandConfiguration(abstract: "Show CPU, GPU and ANE load once per second.", helpNames: [])
 
     private static let samplesPerReport = 4
+
+    @OptionGroup var help: SubcommandHelp
 
     @OptionGroup var selection: ProcessorSelection
 
@@ -23,6 +25,7 @@ struct Monitor: AsyncParsableCommand {
     var strategy = ANEUtilizationStrategy.maximum
 
     func validate() throws {
+        try self.help.check(self)
         if let count = self.count {
             guard count > 0 else {
                 throw ValidationError("--count must be positive.")

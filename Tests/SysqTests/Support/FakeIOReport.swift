@@ -9,6 +9,7 @@ final class FakeIOReport: IOReportAPI {
 
     /// Channels per group. A group mapped to `[]` exists but is empty; a group not listed doesn't exist (IOReport returns `nil`).
     var groups: [String: [NSDictionary]]
+    var failsListing = false
     var failsSubscription = false
     var omitsSubscribedChannels = false
     var failsSampling = false
@@ -49,6 +50,11 @@ final class FakeIOReport: IOReportAPI {
         ])
     }
 
+    /// One empty channel in each of the named groups, for listing group names.
+    static func groups(named names: [String]) -> FakeIOReport {
+        return FakeIOReport(groups: Dictionary(uniqueKeysWithValues: names.map { ($0, [["group": $0] as NSDictionary]) }))
+    }
+
     /// The ANE channels only: PMP0 residency without any Energy Model power.
     static func withoutEnergy() -> FakeIOReport {
         return FakeIOReport(groups: ["PMP0": [Self.states(group: "PMP0", subgroup: "FAB Floor", name: "ANE-FAST-AF-BW", states: [("VMIN", 1)])]])
@@ -66,6 +72,10 @@ final class FakeIOReport: IOReportAPI {
     }
 
     func copyAllChannels() -> CFMutableDictionary? {
+        if self.failsListing == true {
+            return nil
+        }
+
         return Self.dictionary(with: self.groups.keys.sorted().flatMap { self.groups[$0] ?? [] })
     }
 

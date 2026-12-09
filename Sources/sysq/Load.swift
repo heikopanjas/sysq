@@ -3,7 +3,9 @@ import SysqCore
 
 /// Keeps the selected processors busy at the same time, for checking `monitor` under load.
 struct Load: AsyncParsableCommand {
-    static let configuration = CommandConfiguration(abstract: "Generate sustained CPU, GPU and ANE load, the same load calibration uses.")
+    static let configuration = CommandConfiguration(abstract: "Generate sustained CPU, GPU and ANE load, the same load calibration uses.", helpNames: [])
+
+    @OptionGroup var help: SubcommandHelp
 
     @OptionGroup var selection: ProcessorSelection
 
@@ -11,6 +13,7 @@ struct Load: AsyncParsableCommand {
     var seconds = 30
 
     func validate() throws {
+        try self.help.check(self)
         guard self.seconds > 0 else {
             throw ValidationError("--seconds must be positive.")
         }

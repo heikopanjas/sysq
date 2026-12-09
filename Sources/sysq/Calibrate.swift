@@ -4,9 +4,15 @@ import SysqCore
 
 /// Measures the selected processors' peak power and stores it, replacing earlier entries.
 struct Calibrate: AsyncParsableCommand {
-    static let configuration = CommandConfiguration(abstract: "Measure and store this chip's peak CPU, GPU and ANE power (10 s of full load each).")
+    static let configuration = CommandConfiguration(abstract: "Measure and store this chip's peak CPU, GPU and ANE power (10 s of full load each).", helpNames: [])
+
+    @OptionGroup var help: SubcommandHelp
 
     @OptionGroup var selection: ProcessorSelection
+
+    func validate() throws {
+        try self.help.check(self)
+    }
 
     func run() async throws {
         let environment = CommandEnvironment.current

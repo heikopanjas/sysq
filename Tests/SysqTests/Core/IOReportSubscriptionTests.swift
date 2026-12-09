@@ -87,6 +87,17 @@ struct IOReportSubscriptionTests {
         }
     }
 
+    @Test func groupNamesAreSortedAndUnique() {
+        #expect(IOReportSubscription.groupNames(api: FakeIOReport.underLoad()) == ["CPU Stats", "Energy Model", "GPU Stats", "PMP0"])
+    }
+
+    @Test func groupNamesAreEmptyWithoutChannels() {
+        let fake = FakeIOReport.underLoad()
+        fake.failsListing = true
+
+        #expect(IOReportSubscription.groupNames(api: fake).isEmpty)
+    }
+
     private static func delta(groups: [String]?, api: any IOReportAPI) throws -> [ChannelSample] {
         let subscription = try IOReportSubscription(groups: groups, api: api)
         return try subscription.delta(from: try subscription.sample(), to: try subscription.sample())

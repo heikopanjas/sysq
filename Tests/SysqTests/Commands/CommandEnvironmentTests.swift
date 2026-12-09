@@ -1,3 +1,4 @@
+import Foundation
 import SysqCore
 import Testing
 
@@ -10,6 +11,7 @@ struct CommandEnvironmentTests {
         #expect(live.makeIOReportAPI() is LiveIOReport)
         #expect(live.makeLoadGenerator(.cpu) is CPULoadGenerator)
         #expect(live.chipName() == SystemInfo.chipName())
+        #expect(live.loginShell() == ProcessInfo.processInfo.environment["SHELL"])
         #expect(live.calibrationURL.path.hasSuffix("Application Support/sysq/calibration.json"))
         #expect(live.calibrationDuration == .seconds(10))
         #expect(live.sampleInterval == .milliseconds(250))

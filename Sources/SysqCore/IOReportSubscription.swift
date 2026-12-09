@@ -57,6 +57,15 @@ public final class IOReportSubscription {
         return Self.channels(in: delta).map(self.channelSample(from:))
     }
 
+    /// The names of all IOReport groups on this Mac, sorted; empty when IOReport lists no channels.
+    public static func groupNames(api: any IOReportAPI) -> [String] {
+        guard let channels = api.copyAllChannels() else {
+            return []
+        }
+
+        return Set(Self.channels(in: channels).compactMap { api.group(of: $0) }).sorted()
+    }
+
     /// Copies the channel descriptions for `groups`, merged into one dictionary; `nil` when there are none.
     private static func copyChannels(groups: [String]?, api: any IOReportAPI) -> CFMutableDictionary? {
         guard let groups else {

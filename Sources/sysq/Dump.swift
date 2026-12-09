@@ -4,9 +4,15 @@ import SysqCore
 
 /// Prints every IOReport channel's change over one interval, to find the channels a metric should use.
 struct Dump: AsyncParsableCommand {
-    static let configuration = CommandConfiguration(abstract: "Print IOReport channels and their change over one interval.")
+    static let configuration = CommandConfiguration(abstract: "Print IOReport channels and their change over one interval.", helpNames: [])
 
-    @Option(name: .customLong("group"), help: "IOReport group to include; repeat for several. Default: all groups.")
+    @OptionGroup var help: SubcommandHelp
+
+    @Option(
+        name: .customLong("group"),
+        help: "IOReport group to include; repeat for several. Default: all groups.",
+        completion: .custom { _, _, prefix in return Dump.groupCompletions(prefix: prefix, shell: CompletionShell.requesting) }
+    )
     var groups: [String] = []
 
     @Option(help: "Milliseconds between the two samples.")
@@ -16,6 +22,7 @@ struct Dump: AsyncParsableCommand {
     var json = false
 
     func validate() throws {
+        try self.help.check(self)
         guard self.interval > 0 else {
             throw ValidationError("--interval must be positive.")
         }
@@ -37,6 +44,25 @@ struct Dump: AsyncParsableCommand {
             for channel in channels {
                 environment.write(Self.line(for: channel))
             }
+        }
+    }
+
+    /// The IOReport groups on this Mac that start with `prefix`, escaped for `shell`, for completing `--group`.
+    ///
+    /// Group names contain spaces and colons (`Energy Model`, `Interface en0 Peer 00:00:00:00:00:00`):
+    /// - zsh hands candidates to `_describe`, which escapes spaces itself but reads `:` as the start of a description.
+    /// - bash hands them to `compgen -W`, which removes one level of backslashes, so a space needs two to stay escaped.
+    /// - fish takes them as they are.
+    static func groupCompletions(prefix: String, shell: CompletionShell?) -> [String] {
+        let typed = prefix.replacing("\\", with: "")
+        let names = IOReportSubscription.groupNames(api: CommandEnvironment.current.makeIOReportAPI()).filter { $0.hasPrefix(typed) }
+        switch shell {
+            case .some(.zsh):
+                return names.map { $0.replacing(":", with: "\\:") }
+            case .some(.bash):
+                return names.map { $0.replacing(" ", with: "\\\\ ") }
+            default:
+                return names
         }
     }
 

@@ -13,12 +13,14 @@ extension CommandEnvironment {
         errors: OutputRecorder = OutputRecorder(),
         calibrationURL: URL = .temporaryCalibrationFile(),
         ioReport: @escaping @Sendable () -> any IOReportAPI = { return FakeIOReport.underLoad() },
-        loadFails: Bool = false
+        loadFails: Bool = false,
+        loginShell: String? = "/bin/zsh"
     ) -> CommandEnvironment {
         return CommandEnvironment(
             makeIOReportAPI: ioReport,
             makeLoadGenerator: { _ in return FakeLoadGenerator(fails: loadFails) },
             chipName: { return Self.fakeChip },
+            loginShell: { return loginShell },
             calibrationURL: calibrationURL,
             calibrationDuration: .milliseconds(5),
             sampleInterval: .milliseconds(1),

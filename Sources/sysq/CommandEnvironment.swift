@@ -9,6 +9,7 @@ struct CommandEnvironment: Sendable {
         makeIOReportAPI: { return LiveIOReport() },
         makeLoadGenerator: { processor in return processor.makeLoadGenerator() },
         chipName: { return SystemInfo.chipName() },
+        loginShell: { return ProcessInfo.processInfo.environment["SHELL"] },
         calibrationURL: URL.applicationSupportDirectory.appending(path: "sysq/calibration.json"),
         calibrationDuration: .seconds(10),
         sampleInterval: .milliseconds(250),
@@ -21,6 +22,9 @@ struct CommandEnvironment: Sendable {
     let makeIOReportAPI: @Sendable () -> any IOReportAPI
     let makeLoadGenerator: @Sendable (Processor) -> any LoadGenerator
     let chipName: @Sendable () -> String
+
+    /// The path of the user's login shell (`$SHELL`), if set.
+    let loginShell: @Sendable () -> String?
 
     /// Where the per-chip calibration is stored.
     let calibrationURL: URL

@@ -4,6 +4,24 @@ This file is the append-only log of project decisions and notable changes, maint
 
 <!-- {changelog} -->
 
+### 2026-12-09 (v0.4.0, shell completions)
+
+- added `sysq completions [zsh|bash|fish]`, which prints argumentparser's completion script; without an argument it uses the shell from `$SHELL`
+- the shell argument is optional because a required positional is checked before `validate()`, which would break the hidden `sysq completions --help`
+- `sysq dump --group` completes the ioreport group names of this mac, read live; candidates are escaped per shell (zsh colons, bash spaces)
+- verified in real shells: zsh via an interactive session driven by expect, bash by sourcing the script; fish not installed, unverified
+- documented installation in the readme
+- rationale: user request; easier than the hidden `--generate-completion-script`
+- version bump: 0.3.1 to 0.4.0 (MINOR - new subcommand; includes the uncommitted 0.3.1 help-page fix)
+
+### 2026-12-09 (v0.3.1, help pages)
+
+- `--version` and `-h, --help` are listed only on the root help page, no longer on every subcommand page
+- subcommands turn off argumentparser's built-in help names and use a hidden `SubcommandHelp` flag, so `sysq <subcommand> --help` and `sysq help <subcommand>` still work
+- `--version` is a root flag instead of `CommandConfiguration.version`, which argumentparser lists on every subcommand page and cannot hide
+- rationale: user request; subcommand pages show only their own options
+- version bump: 0.3.0 to 0.3.1 (PATCH - help output change, no new behaviour)
+
 ### 2026-12-09 (v0.3.0, 09:15, load command)
 
 - renamed `sysq ane-load` to `sysq load`, which takes `--cpu`, `--gpu`, `--ane` like `monitor` and `calibrate` (default all three)
